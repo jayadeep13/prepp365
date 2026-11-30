@@ -16,7 +16,10 @@ const questionSchema = new Schema(
     options: { type: [String], required: true },
     optionsHindi: { type: [String] },
     correctIndex: { type: Number, required: true },
-    explanation: { type: String },
+    explanation: { type: String }, // worked solution — only sent to students on the result page
+    // Shared passage / data table shown above the question. One paragraph per line;
+    // table rows are written "| a | b | c |".
+    context: { type: String },
     marks: { type: Number, default: 1 }, // marks awarded for a correct answer
     // Absolute marks deducted for a wrong answer. When unset, falls back to
     // marks × test.negativeMarking (legacy fraction-based setting).

@@ -9,10 +9,12 @@ import { useSession } from "@/lib/auth/use-session";
 import { cn } from "@/lib/utils";
 import { MatchTable } from "@/components/mock-tests/match-table";
 import { QuestionText } from "@/components/mock-tests/question-text";
+import { QuestionContext } from "@/components/mock-tests/question-context";
 
 type MatchItem = { text: string; textHindi?: string };
 type Question = {
   _id: string;
+  context?: string;
   text: string;
   textHindi?: string;
   options: string[];
@@ -166,6 +168,7 @@ export default function MockTestAttemptPage({ params }: { params: Promise<{ slug
             {penalty > 0 && <span className="text-red-500 font-semibold"> / −{Math.round(penalty * 100) / 100}</span>}
           </p>
           <div className="mt-3">
+            <QuestionContext text={q.context} />
             <QuestionText text={q.text} hasStructuredMatch={Boolean(q.matchLeft?.length)} />
           </div>
           <MatchTable left={q.matchLeft} right={q.matchRight} />

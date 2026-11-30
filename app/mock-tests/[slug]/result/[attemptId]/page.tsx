@@ -2,13 +2,15 @@
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { CheckCircle2, XCircle, MinusCircle, Trophy, Clock } from "lucide-react";
+import { CheckCircle2, XCircle, MinusCircle, Trophy, Clock, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MatchTable } from "@/components/mock-tests/match-table";
 import { QuestionText } from "@/components/mock-tests/question-text";
+import { QuestionContext } from "@/components/mock-tests/question-context";
 
 type Question = {
   _id: string;
+  context?: string;
   text: string;
   textHindi?: string;
   options: string[];
@@ -110,6 +112,7 @@ export default function MockTestResultPage({
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-mono font-semibold text-ink-faint">Q{i + 1}</p>
+                    <QuestionContext text={q.context} compact />
                     <QuestionText text={q.text} variant="compact" hasStructuredMatch={Boolean(q.matchLeft?.length)} />
                     <MatchTable left={q.matchLeft} right={q.matchRight} compact />
                     {q.textHindi && (
@@ -138,7 +141,16 @@ export default function MockTestResultPage({
                   ))}
                 </div>
                 {q.explanation && (
-                  <p className="mt-3 ml-6 text-xs text-ink-faint italic">{q.explanation}</p>
+                  <div className="mt-3 ml-6 rounded-xl border border-green-100 bg-green-50/50 px-3.5 py-3">
+                    <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-green-700">
+                      <Lightbulb size={12} /> Solution
+                    </p>
+                    <div className="mt-1.5 space-y-1.5 text-xs leading-relaxed text-ink-soft">
+                      {q.explanation.split("\n").filter(Boolean).map((para, pi) => (
+                        <p key={pi}>{para}</p>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
             );

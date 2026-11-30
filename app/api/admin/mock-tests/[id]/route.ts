@@ -40,6 +40,8 @@ const questionSchema = z.object({
   negativeMarks: z.number().min(0).optional(),
   matchLeft: z.array(z.object({ text: z.string().min(1), textHindi: z.string().optional() })).optional(),
   matchRight: z.array(z.object({ text: z.string().min(1), textHindi: z.string().optional() })).optional(),
+  context: z.string().optional(),
+  explanation: z.string().optional(),
 });
 
 const bodySchema = z.object({

@@ -19,6 +19,8 @@ type Question = {
   negativeMarks?: number;
   matchLeft?: MatchItem[];
   matchRight?: MatchItem[];
+  context?: string;
+  explanation?: string;
 };
 type TestData = {
   _id: string;
@@ -268,6 +270,8 @@ export default function AdminMockTestManagePage({ params }: { params: Promise<{ 
             ...q,
             matchLeft: q.matchLeft?.filter((m) => m.text.trim()),
             matchRight: q.matchRight?.filter((m) => m.text.trim()),
+            context: q.context?.trim() || undefined,
+            explanation: q.explanation?.trim() || undefined,
             negativeMarks: q.negativeMarks === undefined || Number.isNaN(q.negativeMarks) ? undefined : q.negativeMarks,
           })),
         }),
@@ -397,7 +401,9 @@ export default function AdminMockTestManagePage({ params }: { params: Promise<{ 
         )}
         <p className="mt-3 text-xs text-white/40">
           The file must follow that format — each question starts with "Q1.", lettered options, then an "Answer: X" line
-          (optional "Marks: 2" and "Negative: 0.5" lines override the test defaults). A Hindi line placed directly below its
+          (optional "Marks: 2" and "Negative: 0.5" lines override the test defaults). Put the worked answer on a
+          "Solution:" (or "समाधान:") line after the answer — students only see it on the result page. A passage or data
+          table placed above a question (starting "Study…", "Read…" or "Directions…") is shown above that question. A Hindi line placed directly below its
           English question or option is picked up as that line's translation. For "Match the following", put the List-I / List-II
           rows (or a 2-column Word table) before the options, and write the options as codes like "A-3, B-1, C-2".
           <strong className="text-white/60"> For Hindi, upload a Word (.docx) file typed in a Unicode font (e.g. Mangal / Nirmala UI)</strong> —
@@ -448,6 +454,15 @@ export default function AdminMockTestManagePage({ params }: { params: Promise<{ 
             <div className="flex items-start justify-between gap-3">
               <span className="mt-2.5 shrink-0 text-xs font-mono text-white/30">Q{qi + 1}</span>
               <div className="flex-1 space-y-1.5">
+                {(q.context !== undefined || !q.text) && (
+                  <textarea
+                    value={q.context ?? ""}
+                    onChange={(e) => updateQuestion(qi, { context: e.target.value })}
+                    rows={q.context ? Math.min(8, q.context.split("\n").length + 1) : 2}
+                    placeholder={'Passage / data table shown above the question — optional. One paragraph per line; table rows like "| Year | Sales |".'}
+                    className={`${inputClass} text-white/60 text-xs font-mono`}
+                  />
+                )}
                 <textarea
                   value={q.text}
                   onChange={(e) => updateQuestion(qi, { text: e.target.value })}
@@ -570,7 +585,23 @@ export default function AdminMockTestManagePage({ params }: { params: Promise<{ 
                     className="w-16 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-white outline-none"
                   />
                 </label>
+                {q.context === undefined && q.text && (
+                  <button
+                    type="button"
+                    onClick={() => updateQuestion(qi, { context: "" })}
+                    className="text-xs font-semibold text-purple-400"
+                  >
+                    + Add passage / table
+                  </button>
+                )}
               </div>
+              <textarea
+                value={q.explanation ?? ""}
+                onChange={(e) => updateQuestion(qi, { explanation: e.target.value })}
+                rows={q.explanation ? 3 : 1}
+                placeholder="Solution / explanation — optional. Students see it only on the result page, after submitting."
+                className={`${inputClass} text-xs text-green-200/80`}
+              />
             </div>
           </div>
         ))}
