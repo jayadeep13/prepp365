@@ -33,14 +33,16 @@ function loadWidgetScript(): Promise<void> {
 
 type UploadResult = { secureUrl: string; publicId: string };
 
-const GB = 1024 * 1024 * 1024;
 const MB = 1024 * 1024;
-// Client-side ceiling per resource type — matches the Cloudinary plan
-// ("Small PAYG": video 2 GB, image 20 MB, raw/PDF/Word 20 MB), so oversized
-// files are refused up front instead of failing mid-upload. Videos are sent in
-// 20 MB chunks by the widget. Update these if the Cloudinary plan changes.
+// Client-side ceiling per resource type, so oversized files are refused up
+// front. Videos are capped well below Cloudinary's 2 GB plan limit on purpose:
+// every student view downloads the whole file, and Cloudinary bills bandwidth
+// beyond the 60 monthly credits of the $29 plan. A raw 1.5 GB recording costs
+// ~25x more per view than the same lecture exported at 720p/30 fps (~100-250 MB).
+// Videos are sent in 20 MB chunks by the widget.
+export const MAX_VIDEO_MB = 300;
 const MAX_FILE_SIZE: Record<"video" | "image" | "raw", number> = {
-  video: 2 * GB,
+  video: MAX_VIDEO_MB * MB,
   image: 20 * MB,
   raw: 20 * MB,
 };
@@ -62,7 +64,7 @@ export function CloudinaryUploader({
    * Used for lesson videos so students can't grab a permanent direct download link. */
   restricted?: boolean;
   /** Video only: after upload, ask Cloudinary to auto-generate English + Hindi subtitles.
-   * Defaults to true for videos. */
+   * Off by default (uses extra Cloudinary credits); the server endpoint is disabled too. */
   autoSubtitles?: boolean;
   /** Restrict selectable file extensions, e.g. ["pdf", "docx"]. */
   allowedFormats?: string[];
@@ -74,7 +76,7 @@ export function CloudinaryUploader({
   // English words inside Hindi speech best; the English track is then a translation.
   const [spokenLanguage, setSpokenLanguage] = useState<"mix" | "hi" | "en">("mix");
   const [subtitleNote, setSubtitleNote] = useState<string | null>(null);
-  const wantsSubtitles = resourceType === "video" && autoSubtitles !== false;
+  const wantsSubtitles = resourceType === "video" && autoSubtitles === true;
 
   async function requestSubtitles(publicId: string, secureUrl: string) {
     setSubtitleNote("Generating English & Hindi subtitles in the background…");
@@ -177,7 +179,9 @@ export function CloudinaryUploader({
         )}
       </div>
       <p className="mt-1 text-[11px] text-white/30">
-        {resourceType === "video" ? "Max 2 GB per video (720p recommended for long lectures)." : "Max 20 MB per file."}
+        {resourceType === "video"
+          ? `Max ${MAX_VIDEO_MB} MB per video. Larger? Compress it first with the free HandBrake app (preset "Fast 720p30") or export from OpenBoard at 720p, 30 fps — this keeps Cloudinary within the $29 plan.`
+          : "Max 20 MB per file."}
       </p>
       {subtitleNote && <p className="mt-1.5 text-[11px] text-white/50">{subtitleNote}</p>}
       {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
