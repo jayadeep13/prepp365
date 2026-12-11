@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Play, Pause, RotateCcw, CheckCircle2, Gauge, Maximize, Minimize, Captions } from "lucide-react";
+import { Play, Pause, RotateCcw, CheckCircle2, Gauge, Maximize, Minimize, Captions, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -15,6 +15,8 @@ type SubtitleLang = "off" | (typeof SUBTITLE_LANGS)[number]["code"];
 
 export function VideoPlayer({
   src,
+  fallbackSrc,
+  poster,
   courseId,
   lessonId,
   publicId,
@@ -23,6 +25,9 @@ export function VideoPlayer({
   onComplete,
 }: {
   src: string;
+  /** Played instead if `src` fails — e.g. the optimised streaming copy is still being generated. */
+  fallbackSrc?: string;
+  poster?: string;
   /** Omit both to disable progress tracking (e.g. PYQ solution videos). */
   courseId?: string;
   lessonId?: string;
@@ -46,6 +51,26 @@ export function VideoPlayer({
   const [completed, setCompleted] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const lastSavedRef = useRef(0);
+  const [currentSrc, setCurrentSrc] = useState(src);
+  const [buffering, setBuffering] = useState(false);
+  // When switching to the fallback mid-lesson, continue from the same spot.
+  const resumeAtRef = useRef<number | null>(null);
+  const wantsPlayRef = useRef(false);
+
+  useEffect(() => {
+    setCurrentSrc(src);
+  }, [src]);
+
+  function handleError() {
+    const video = videoRef.current;
+    if (!fallbackSrc || currentSrc === fallbackSrc) {
+      setBuffering(false);
+      return;
+    }
+    resumeAtRef.current = video && video.currentTime > 0 ? video.currentTime : null;
+    wantsPlayRef.current = Boolean(video && !video.paused) || playing;
+    setCurrentSrc(fallbackSrc);
+  }
 
   useEffect(() => {
     const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -75,6 +100,12 @@ export function VideoPlayer({
     const video = videoRef.current;
     if (!video) return;
     video.playbackRate = speed;
+    if (resumeAtRef.current !== null) {
+      video.currentTime = resumeAtRef.current;
+      resumeAtRef.current = null;
+      if (wantsPlayRef.current) video.play().catch(() => {});
+      return;
+    }
     if (initialPositionSeconds > 2 && initialPositionSeconds < video.duration - 5) {
       video.currentTime = initialPositionSeconds;
       setResumed(true);
@@ -129,7 +160,8 @@ export function VideoPlayer({
     setSpeedMenuOpen(false);
     setCcMenuOpen(false);
     if (video.paused) {
-      video.play();
+      wantsPlayRef.current = true;
+      video.play().catch(() => {});
       setPlaying(true);
     } else {
       video.pause();
@@ -162,12 +194,19 @@ export function VideoPlayer({
       <div className="relative aspect-video">
         <video
           ref={videoRef}
-          src={src}
+          src={currentSrc}
+          poster={poster}
+          preload="metadata"
+          playsInline
           className="h-full w-full"
           controlsList="nodownload noremoteplayback"
           disablePictureInPicture
           onContextMenu={(e) => e.preventDefault()}
           onLoadedMetadata={handleLoadedMetadata}
+          onError={handleError}
+          onWaiting={() => setBuffering(true)}
+          onPlaying={() => setBuffering(false)}
+          onCanPlay={() => setBuffering(false)}
           onTimeUpdate={handleTimeUpdate}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
@@ -185,6 +224,12 @@ export function VideoPlayer({
               />
             ))}
         </video>
+
+        {buffering && (
+          <div className="pointer-events-none absolute inset-0 grid place-items-center">
+            <Loader2 size={40} className="animate-spin text-white/80" />
+          </div>
+        )}
 
         {resumed && (
           <div className="absolute top-3 right-3 rounded-full bg-black/70 px-3 py-1.5 text-[11px] font-semibold text-white flex items-center gap-1.5">

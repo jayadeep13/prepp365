@@ -11,7 +11,7 @@ import { getPublishedTestimonials } from "@/lib/db/public-testimonials";
 import { CheckoutButton } from "@/components/checkout-button";
 import { CourseCard } from "@/components/course-card";
 import { formatINR, slugCandidates } from "@/lib/utils";
-import { playableVideoUrl, deliveryTypeOf } from "@/lib/cloudinary";
+import { streamingVideoSources, deliveryTypeOf } from "@/lib/cloudinary";
 import { connectDB } from "@/lib/db/connect";
 import { CourseModel } from "@/models/Course";
 import "@/models/Category";
@@ -104,13 +104,16 @@ export default async function CourseDetailsPage({ params }: { params: Promise<{ 
     title: ch.title,
     lessons: ch.lessons.map((l) => {
       const unlocked = Boolean(l.isFreePreview || isPurchased);
+      const video = unlocked && l.videoUrl ? streamingVideoSources(l.videoUrl, l.videoPublicId) : null;
       return {
         _id: l._id,
         title: l.title,
         type: l.type,
         duration: l.duration,
         isFreePreview: l.isFreePreview,
-        videoUrl: unlocked && l.videoUrl ? playableVideoUrl(l.videoUrl, l.videoPublicId) : undefined,
+        videoUrl: video?.src,
+        videoFallbackUrl: video?.fallbackSrc,
+        videoPoster: video?.poster,
         videoPublicId: unlocked ? l.videoPublicId : undefined,
         videoDeliveryType: deliveryTypeOf(l.videoUrl),
         pdfUrl: unlocked ? l.pdfUrl : undefined,

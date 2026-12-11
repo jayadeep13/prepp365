@@ -5,7 +5,8 @@ import Link from "next/link";
 import { Plus, Trash2, X, AlertTriangle, Lock, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CloudinaryUploader } from "@/components/admin/cloudinary-uploader";
-import { MOCK_TEST_TEMPLATE } from "@/lib/mocktest-pdf-parser";
+import { MOCK_TEST_AI_PROMPT, MOCK_TEST_TEMPLATE } from "@/lib/mocktest-pdf-parser";
+import { ReorderControls, dragItemClass, moveItem, useDragReorder } from "@/components/admin/reorder";
 
 type MatchItem = { text: string; textHindi?: string };
 type Question = {
@@ -65,7 +66,19 @@ export default function AdminMockTestManagePage({ params }: { params: Promise<{ 
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showTemplate, setShowTemplate] = useState(false);
+  const [promptCopied, setPromptCopied] = useState(false);
+
+  async function copyAiPrompt() {
+    try {
+      await navigator.clipboard.writeText(MOCK_TEST_AI_PROMPT);
+      setPromptCopied(true);
+      setTimeout(() => setPromptCopied(false), 2500);
+    } catch {
+      setShowTemplate(true);
+    }
+  }
   const [applyToAll, setApplyToAll] = useState(true);
+  const [orderChanged, setOrderChanged] = useState(false);
 
   function load() {
     fetch(`/api/admin/mock-tests/${id}`)
@@ -208,6 +221,20 @@ export default function AdminMockTestManagePage({ params }: { params: Promise<{ 
     if (!confirm("Delete this question? This can't be undone.")) return;
     setQuestions((prev) => prev.filter((_, i) => i !== index));
   }
+  function moveQuestion(from: number, to: number) {
+    if (from === to || to < 0 || to >= questions.length) return;
+    setQuestions((prev) => moveItem(prev, from, to));
+    setOrderChanged(true);
+    setSaved(false);
+  }
+  function promptMoveQuestion(from: number) {
+    const answer = prompt(`Move Q${from + 1} to which position? (1–${questions.length})`, String(from + 1));
+    if (answer === null) return;
+    const to = Number.parseInt(answer, 10);
+    if (Number.isNaN(to) || to < 1 || to > questions.length) return alert(`Enter a number from 1 to ${questions.length}.`);
+    moveQuestion(from, to - 1);
+  }
+  const dnd = useDragReorder((_group, from, to) => moveQuestion(from, to));
   function addQuestion() {
     const d = testDefaults(test ?? {});
     setQuestions((prev) => [...prev, emptyQuestion(d.marks, d.negative)]);
@@ -279,6 +306,7 @@ export default function AdminMockTestManagePage({ params }: { params: Promise<{ 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not save questions");
       setSaved(true);
+      setOrderChanged(false);
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save questions");
@@ -390,20 +418,36 @@ export default function AdminMockTestManagePage({ params }: { params: Promise<{ 
       <div className="mt-8 rounded-card border border-white/10 bg-white/5 p-6">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <p className="font-display text-sm font-semibold text-white">Upload questions from a Word (.docx) or PDF file</p>
-          <button type="button" onClick={() => setShowTemplate((v) => !v)} className="text-xs font-semibold text-purple-400">
-            {showTemplate ? "Hide required format" : "Show required format"}
-          </button>
+          <div className="flex items-center gap-4">
+            <button type="button" onClick={copyAiPrompt} className="text-xs font-semibold text-purple-400">
+              {promptCopied ? "Copied ✓" : "Copy AI instructions"}
+            </button>
+            <button type="button" onClick={() => setShowTemplate((v) => !v)} className="text-xs font-semibold text-purple-400">
+              {showTemplate ? "Hide required format" : "Show required format"}
+            </button>
+          </div>
         </div>
         {showTemplate && (
-          <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-black/30 p-4 text-xs text-white/70 font-mono">
-            {MOCK_TEST_TEMPLATE}
-          </pre>
+          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+            <div>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/40">Example of each question type</p>
+              <pre className="whitespace-pre-wrap rounded-xl bg-black/30 p-4 text-xs text-white/70 font-mono">{MOCK_TEST_TEMPLATE}</pre>
+            </div>
+            <div>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/40">
+                Instructions to paste into ChatGPT / Claude with your questions
+              </p>
+              <pre className="whitespace-pre-wrap rounded-xl bg-black/30 p-4 text-xs text-white/70 font-mono">{MOCK_TEST_AI_PROMPT}</pre>
+            </div>
+          </div>
         )}
         <p className="mt-3 text-xs text-white/40">
           The file must follow that format — each question starts with "Q1.", lettered options, then an "Answer: X" line
           (optional "Marks: 2" and "Negative: 0.5" lines override the test defaults). Put the worked answer on a
           "Solution:" (or "समाधान:") line after the answer — students only see it on the result page. A passage or data
-          table placed above a question (starting "Study…", "Read…" or "Directions…") is shown above that question. A Hindi line placed directly below its
+          table (use a real Word table) placed above a question, starting "Study…", "Read…" or "Directions…", is shown above that
+          question — repeat it above every question of the set, or say "Questions 1–5" in the directions to share it.
+          Statements are lettered "A.", "B."… and options "(A)", "(B)"…; students see the statements again under the Hindi question. A Hindi line placed directly below its
           English question or option is picked up as that line's translation. For "Match the following", put the List-I / List-II
           rows (or a 2-column Word table) before the options, and write the options as codes like "A-3, B-1, C-2".
           <strong className="text-white/60"> For Hindi, upload a Word (.docx) file typed in a Unicode font (e.g. Mangal / Nirmala UI)</strong> —
@@ -448,11 +492,37 @@ export default function AdminMockTestManagePage({ params }: { params: Promise<{ 
             {saved && <span className="text-xs text-green-400">Saved</span>}
           </div>
         </div>
+        {questions.length > 1 && (
+          <p className="text-xs text-white/50">
+            Reorder questions by dragging the grip handle, using the arrows, or clicking a question number (e.g. Q12) to jump it to a position.
+          </p>
+        )}
+        {orderChanged && (
+          <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2 text-xs text-amber-200">
+            Question order changed — click <span className="font-semibold">Save questions</span> to apply it for students.
+          </p>
+        )}
 
         {questions.map((q, qi) => (
-          <div key={qi} className="rounded-card border border-white/10 bg-white/5 p-5">
+          <div key={qi} {...dnd.itemProps("questions", qi)} className={`rounded-card border border-white/10 bg-white/5 p-5 ${dragItemClass}`}>
             <div className="flex items-start justify-between gap-3">
-              <span className="mt-2.5 shrink-0 text-xs font-mono text-white/30">Q{qi + 1}</span>
+              <div className="mt-1 flex shrink-0 flex-col items-center gap-1">
+                <ReorderControls
+                  index={qi}
+                  count={questions.length}
+                  onMove={moveQuestion}
+                  handle={dnd.handleProps("questions", qi)}
+                  label="question"
+                />
+                <button
+                  type="button"
+                  onClick={() => promptMoveQuestion(qi)}
+                  title="Move this question to a specific position"
+                  className="text-xs font-mono text-white/30 hover:text-purple-300"
+                >
+                  Q{qi + 1}
+                </button>
+              </div>
               <div className="flex-1 space-y-1.5">
                 {(q.context !== undefined || !q.text) && (
                   <textarea
@@ -483,7 +553,7 @@ export default function AdminMockTestManagePage({ params }: { params: Promise<{ 
               </button>
             </div>
 
-            <div className="mt-3 ml-8">
+            <div className="mt-3 ml-14">
               <button type="button" onClick={() => toggleMatch(qi)} className="text-xs font-semibold text-purple-400">
                 {q.matchLeft || q.matchRight ? "− Remove match-the-following table" : "+ Make this a match-the-following question"}
               </button>
@@ -525,7 +595,7 @@ export default function AdminMockTestManagePage({ params }: { params: Promise<{ 
               )}
             </div>
 
-            <div className="mt-3 ml-8 space-y-2">
+            <div className="mt-3 ml-14 space-y-2">
               {q.options.map((opt, oi) => (
                 <div key={oi} className="flex items-center gap-2">
                   <input

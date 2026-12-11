@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/session";
 import { parseMockTestText } from "@/lib/mocktest-pdf-parser";
+import { docxToText } from "@/lib/docx-to-text";
 
 const bodySchema = z.object({ pdfUrl: z.string().url() });
 
@@ -13,14 +14,12 @@ async function extractPdfText(url: string): Promise<string> {
   return result.text;
 }
 
-/** Word files keep real Unicode text, so Hindi (Devanagari) survives intact — unlike most PDFs. */
+/** Word files keep real Unicode text, so Hindi (Devanagari) survives intact — unlike most PDFs. Tables keep their rows. */
 async function extractDocxText(url: string): Promise<string> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Could not download the file (${res.status})`);
   const buffer = Buffer.from(await res.arrayBuffer());
-  const mammoth = await import("mammoth");
-  const result = await mammoth.extractRawText({ buffer });
-  return result.value;
+  return docxToText(buffer);
 }
 
 // Extraction only — nothing is saved here. The admin reviews the parsed

@@ -25,6 +25,9 @@ export type CurriculumLesson = {
   /** Cloudinary public_id — enables English/Hindi subtitles in the player. */
   videoPublicId?: string;
   videoDeliveryType?: "authenticated" | "upload";
+  /** Original upload, played if the optimised streaming copy isn't ready yet. */
+  videoFallbackUrl?: string;
+  videoPoster?: string;
 };
 export type CurriculumChapter = { _id: string; title: string; lessons: CurriculumLesson[] };
 
@@ -312,6 +315,8 @@ function CurriculumBrowser({
               <VideoPlayer
                 key={selected._id}
                 src={selected.videoUrl}
+                fallbackSrc={selected.videoFallbackUrl}
+                poster={selected.videoPoster}
                 publicId={selected.videoPublicId}
                 deliveryType={selected.videoDeliveryType ?? "upload"}
               />

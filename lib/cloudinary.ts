@@ -42,6 +42,52 @@ export function playableVideoUrl(videoUrl: string, publicId?: string | null): st
   return videoUrl;
 }
 
+/**
+ * Streaming-friendly rendition (max 720p, 30 fps, H.264, smart compression).
+ * Generating one costs Cloudinary transformation credits, so automatic
+ * optimisation is switched OFF. Only the videos listed below, whose copies
+ * were already generated, use it; every other video plays its original
+ * file, and no URL for an ungenerated copy is ever sent to a browser
+ * (requesting one would make Cloudinary encode it and charge credits).
+ */
+export const STREAM_TRANSFORMATION = "w_1280,h_720,c_limit,fps_30,vc_h264,q_auto:good";
+
+/** Last path segment of the public IDs whose streaming copy already exists. */
+const ALREADY_OPTIMISED = new Set([
+  "hcowxr82qp5rwmqkomdv",
+  "job4dact3gszhq2kpqcn",
+  "kpudw6vyrv0ovvliulgw",
+  "ruhvo29ncxkycsbrylku",
+  "twoorzjqqjyk6pst4oag",
+  "vlxmxznilzmajuyqmdlg",
+]);
+
+function cloudConfig() {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  if (!cloudName || !apiKey || !apiSecret) return null;
+  return { cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret };
+}
+
+/**
+ * The optimised copy plus the original as a fallback, for already-optimised
+ * videos only; otherwise just the original.
+ */
+export function streamingVideoSources(
+  videoUrl: string,
+  publicId?: string | null
+): { src: string; fallbackSrc?: string; poster?: string } {
+  const original = playableVideoUrl(videoUrl, publicId);
+  const cfg = cloudConfig();
+  if (!publicId || !cfg || !videoUrl.includes("res.cloudinary.com")) return { src: original };
+  if (!ALREADY_OPTIMISED.has(publicId.split("/").pop() ?? "")) return { src: original };
+  const type = deliveryTypeOf(videoUrl);
+  const common = { ...cfg, resource_type: "video", type, secure: true, sign_url: type === "authenticated" };
+  const src = cloudinary.url(publicId, { ...common, raw_transformation: STREAM_TRANSFORMATION, format: "mp4" });
+  return { src, fallbackSrc: original };
+}
+
 function configured() {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
   const apiKey = process.env.CLOUDINARY_API_KEY;

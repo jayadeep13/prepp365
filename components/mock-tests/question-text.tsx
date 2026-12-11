@@ -107,6 +107,121 @@ export function parseQuestionText(text: string): Parsed {
   };
 }
 
+// "Choose the correct answer from the options given below:" / "नीचे दिए गए विकल्पों में से सही उत्तर चुनिए:"
+const INSTRUCTION_LINE_RE =
+  /^(?:(?:Choose|Select|Identify|Pick|Mark)\b|नीचे|निम्नलिखित विकल्पों|सही (?:उत्तर|विकल्प)|उपर्युक्त|उपयुक्त)/;
+
+type Section = {
+  intro: string;
+  items: { label: string; text: string }[];
+  match?: { left: string[]; right: string[] };
+  instruction: string;
+};
+
+/** Splits one language's question text into intro, statement list / match table, and the answer instruction. */
+function toSection(text: string | undefined, structuredMatch: boolean): Section | null {
+  if (!text?.trim()) return null;
+  const parsed = structuredMatch ? ({ kind: "plain" } as const) : parseQuestionText(text);
+  if (parsed.kind === "plain") {
+    // Pull trailing instruction lines off plain text.
+    const lines = text.split("\n");
+    const instr: string[] = [];
+    while (lines.length > 1 && INSTRUCTION_LINE_RE.test(lines[lines.length - 1].trim())) instr.unshift(lines.pop()!.trim());
+    return { intro: lines.join("\n").trim(), items: [], instruction: instr.join(" ") };
+  }
+  if (parsed.kind === "match") {
+    return { intro: parsed.intro, items: [], match: { left: parsed.left, right: parsed.right }, instruction: parsed.outro };
+  }
+  return { intro: parsed.intro, items: parsed.items, instruction: parsed.outro };
+}
+
+/**
+ * English + Hindi question, laid out the way students read an exam paper:
+ *   English question and its statements
+ *   English instruction, with the Hindi instruction right under it
+ *   Hindi question, with the statements repeated (Hindi where the file has a translation, else English)
+ * The options follow below this block.
+ */
+export function BilingualQuestion({
+  text,
+  textHindi,
+  hasStructuredMatch = false,
+  compact = false,
+  structuredMatch,
+}: {
+  text: string;
+  textHindi?: string;
+  /** The saved match table (matchLeft / matchRight), placed right under the English question. */
+  structuredMatch?: React.ReactNode;
+  hasStructuredMatch?: boolean;
+  /** Smaller type for the result page. */
+  compact?: boolean;
+}) {
+  const en = toSection(text, hasStructuredMatch) ?? { intro: "", items: [], instruction: "" };
+  const hi = toSection(textHindi, hasStructuredMatch);
+
+  // Repeat the statements in the Hindi part, using the Hindi wording where it exists.
+  let hiItems = hi?.items ?? [];
+  if (hi && en.items.length > 0 && !hi.match) {
+    const byLabel = new Map(hiItems.map((it) => [it.label, it.text]));
+    hiItems = en.items.map((it) => ({ label: it.label, text: byLabel.get(it.label) ?? it.text }));
+  }
+  const hiMatch = hi?.match ?? (hi && en.match ? en.match : undefined);
+
+  const enCls = compact ? "text-sm text-ink font-medium" : "font-display text-lg text-ink leading-relaxed";
+  const hiCls = "text-sm text-ink-soft leading-relaxed";
+  const instrCls = compact ? "text-sm text-purple-700" : "text-base text-purple-800";
+
+  return (
+    <div>
+      {en.intro && <p className={`${enCls} whitespace-pre-line`}>{en.intro}</p>}
+      <StatementList items={en.items} size={compact ? "sm" : "base"} />
+      {en.match && (
+        <MatchTable left={en.match.left.map((t) => ({ text: t }))} right={en.match.right.map((t) => ({ text: t }))} compact={compact} />
+      )}
+      {structuredMatch}
+
+      {(en.instruction || hi?.instruction) && (
+        <div className="mt-3 space-y-0.5 font-semibold">
+          {en.instruction && <p className={instrCls}>{en.instruction}</p>}
+          {hi?.instruction && <p className={`${instrCls} ${compact ? "" : "text-[0.95rem]"}`}>{hi.instruction}</p>}
+        </div>
+      )}
+
+      {hi && (hi.intro || hiItems.length > 0 || hiMatch) && (
+        <div className="mt-5 border-t border-dashed border-surface-line pt-4">
+          {hi.intro && <p className={`${hiCls} whitespace-pre-line`}>{hi.intro}</p>}
+          <StatementList items={hiItems} size="sm" />
+          {hiMatch && (
+            <MatchTable left={hiMatch.left.map((t) => ({ text: t }))} right={hiMatch.right.map((t) => ({ text: t }))} compact />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatementList({ items, size }: { items: { label: string; text: string }[]; size: "sm" | "base" }) {
+  if (items.length === 0) return null;
+  return (
+    <ol className="mt-3 space-y-2">
+      {items.map((it) => (
+        <li
+          key={it.label}
+          className={`flex items-start gap-3 rounded-xl border border-surface-line bg-surface-tint/60 px-3.5 py-2.5 ${
+            size === "base" ? "text-base" : "text-sm"
+          } text-ink leading-relaxed`}
+        >
+          <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-purple-100 text-xs font-bold text-purple-700">
+            {it.label}
+          </span>
+          <span>{it.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function QuestionText({
   text,
   variant = "primary",

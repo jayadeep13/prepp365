@@ -22,15 +22,16 @@ export type ParsedQuestion = {
 // (.docx — recommended, keeps Hindi intact) or exporting it to PDF. Shown in
 // the admin UI next to the upload button. A Hindi line placed directly below
 // its English question/option line is picked up as that line's translation.
-export const MOCK_TEST_TEMPLATE = `Q1. What is the capital of France?
+export const MOCK_TEST_TEMPLATE = `── 1. Simple question ──
+Q1. What is the capital of France?
 फ्रांस की राजधानी क्या है?
-A) London
+(A) London
 लंदन
-B) Paris
+(B) Paris
 पेरिस
-C) Berlin
+(C) Berlin
 बर्लिन
-D) Madrid
+(D) Madrid
 मैड्रिड
 Answer: B
 Solution: Paris is the capital of France.
@@ -38,33 +39,82 @@ Solution: Paris is the capital of France.
 Marks: 2
 Negative: 0.5
 
+── 2. Data table / passage (repeat it above EVERY question of the set) ──
 Study the table below and answer the question.
-Year Sales Profit
-2021 150 25
-2022 225 40
+नीचे दी गई तालिका का अध्ययन कीजिए और प्रश्न का उत्तर दीजिए।
+[a real Word table — first row is the header, e.g.  Year / वर्ष | Sales | Profit]
 Q2. In which year was the profit higher?
-A) 2021
-B) 2022
+किस वर्ष लाभ अधिक था?
+(A) 2021
+(B) 2022
 Answer: B
 
-Q3. Match the following:
+── 3. Statements + options (Arrange / Which of the following) ──
+Q3. Arrange the following in increasing order:
+निम्नलिखित को आरोही क्रम में व्यवस्थित कीजिए:
+A. 0.5
+B. 0.05
+C. 0.005
+Choose the correct answer from the options given below:
+नीचे दिए गए विकल्पों में से सही उत्तर चुनिए:
+(A) A, B, C
+(B) C, B, A
+(C) B, A, C
+(D) C, A, B
+Answer: B
+
+── 4. Statements that need translating ──
+Q4. Which of the following are input devices?
+निम्नलिखित में से कौन-से इनपुट उपकरण हैं?
+A. Keyboard
+कीबोर्ड
+B. Monitor
+मॉनिटर
+C. Mouse
+माउस
+Choose the correct answer from the options given below:
+नीचे दिए गए विकल्पों में से सही उत्तर चुनिए:
+(A) A and B only
+केवल A और B
+(B) A and C only
+केवल A और C
+(C) B and C only
+केवल B और C
+(D) A, B and C
+A, B और C
+Answer: B
+
+── 5. Match the following ──
+Q5. Match List-I with List-II:
+सूची-I को सूची-II से सुमेलित कीजिए:
 List-I | List-II
 A. Tiger | 1. Bird
 B. Eagle | 2. Reptile
 C. Cobra | 3. Mammal
-A) A-3, B-1, C-2
-B) A-1, B-2, C-3
-C) A-2, B-3, C-1
-D) A-3, B-2, C-1
-Answer: A
+(A) A-3, B-1, C-2
+(B) A-1, B-2, C-3
+(C) A-2, B-3, C-1
+(D) A-3, B-2, C-1
+Answer: A`;
 
-Q4. Arrange the following in increasing order:
-A 0.5
-B 0.05
-C 0.005
-A) A, B, C
-B) C, B, A
-Answer: B`;
+/**
+ * Instructions to paste into ChatGPT / Claude (or give a typist) so the Word
+ * file it produces imports cleanly. Shown with a copy button in the admin.
+ */
+export const MOCK_TEST_AI_PROMPT = `Format these questions as a Word (.docx) document for upload to the Prepp365 mock-test system. Follow these rules exactly:
+
+1. Every question starts on its own line with "Q<number>." — Q1., Q2., Q3. … Type the numbers; don't use Word's automatic numbering.
+2. Bilingual: put the English line first and its Hindi translation on the very next line — for the question, every statement and every option. Use a Unicode Hindi font (Mangal / Nirmala UI), never Kruti Dev.
+3. Statements (for "Arrange…", "Which of the following…", "Choose the correct statements…") are lettered "A.", "B.", "C." …, each followed by its Hindi line if the wording differs (numbers/symbols like 5/8 need no Hindi line).
+4. After the statements write both instruction lines:
+   Choose the correct answer from the options given below:
+   नीचे दिए गए विकल्पों में से सही उत्तर चुनिए:
+5. Answer options are written "(A)", "(B)", "(C)", "(D)" — each on its own line, followed by its Hindi line.
+6. Then "Answer: <letter>" on its own line (e.g. Answer: B).
+7. Then "Solution: …" and "समाधान: …" lines with the worked explanation (students see these only after submitting).
+8. Data interpretation and reading passages: put the directions line (starting "Study…", "Read…" or "Directions…", plus its Hindi line) and the data as a real Word table (first row = column headings) IMMEDIATELY ABOVE THE QUESTION — and REPEAT the same directions and table above EVERY question that uses it, so each question is complete on its own.
+9. Match the following: after the question lines, a 2-column table or lines like "A. Tiger | 1. Bird" under a "List-I | List-II" heading, then options written as codes like "(A) A-3, B-1, C-2".
+10. Leave one blank line between questions. No headers, footers, page numbers or text boxes.`;
 
 const QUESTION_START = /^Q\s*\d+\s*[.):]/i;
 // "A) text", "A. text", "A: text", "(a) text", "(A) text"
@@ -85,6 +135,12 @@ const STATEMENT_ROW = /^\(?([A-H])\)?\s+(\S.*)$/;
 const INSTRUCTION_LINE = /^(?:Choose|Select|Identify|Pick|Mark|In the light of)\b/i;
 const HINDI_INSTRUCTION = /^(?:नीचे|उपर्युक्त|उपयुक्त|निम्नलिखित विकल्प)/;
 const OWN_LINE = /^(?:Assertion|Reason|Statement\s*(?:I{1,2}|[12])\b)\s*[A-Z]?\s*[:(]/i;
+// "Questions 1–5", "Q. Nos. 6 to 10", "प्रश्न 1 से 5" inside a passage's directions.
+const QUESTION_RANGE =
+  /(?:questions?|Q\.?\s*(?:Nos?\.?)?|प्रश्न(?:\s*संख्या)?)\s*\(?\s*(\d+)\s*(?:-|–|—|to|से|and|&)\s*(?:Q\.?\s*)?(\d+)/i;
+// A table row as written by the Word reader: "| a | b | c |".
+const PIPE_ROW = /^\|.*\|$/;
+const pipeCells = (line: string) => line.slice(1, -1).split("|").map((c) => c.trim());
 
 // Match-the-following helpers.
 const MATCH_QUESTION = /match|list\s*[-–]?\s*i\b|column\s*[-–]?\s*(?:i\b|a\b|1\b)|सुमेलित|मिलान/i;
@@ -145,6 +201,12 @@ export function formatContext(lines: string[]): string {
   };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (PIPE_ROW.test(line)) {
+      // Already a table row (from a Word table).
+      flush();
+      out.push(line);
+      continue;
+    }
     const numeric = isNumericRow(line);
     const nextNumeric = i + 1 < lines.length && isNumericRow(lines[i + 1]);
     // Header row directly above numeric rows with the same column count.
@@ -182,8 +244,16 @@ function parseBlock(block: string, allowMatch: boolean, context?: string): Block
   const lines = block
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l && !PAGE_MARKER.test(l));
+    .filter((l) => l && !PAGE_MARKER.test(l))
+    .map((l) => {
+      // A statement table row from Word, "| A | 0.0001 |" → "A 0.0001".
+      if (!PIPE_ROW.test(l)) return l;
+      const cells = pipeCells(l).filter(Boolean);
+      return cells.length === 2 && /^\(?[A-H]\)?\.?$/.test(cells[0]) ? `${cells[0].replace(/[().]/g, "")} ${cells[1]}` : l;
+    });
   if (lines.length === 0 || !QUESTION_START.test(lines[0])) return null;
+  // Data table printed inside the question (after "Q1.") — shown with the passage.
+  const bodyTable: string[] = [];
 
   const firstLineMatch = lines[0].match(/^Q\s*\d+\s*[.):]\s*(.*)$/i);
   let questionText = firstLineMatch?.[1]?.trim() ?? "";
@@ -210,7 +280,17 @@ function parseBlock(block: string, allowMatch: boolean, context?: string): Block
   const isMatch = () => allowMatch && (MATCH_QUESTION.test(questionText) || MATCH_QUESTION.test(questionTextHindi));
 
   while (i < lines.length && !isControlLine(lines[i])) {
-    const line = lines[i];
+    let line = lines[i];
+
+    if (PIPE_ROW.test(line)) {
+      if (isMatch()) {
+        line = pipeCells(line).filter(Boolean).join(" | "); // "A. Tiger | 1. Bird"
+      } else {
+        bodyTable.push(line);
+        i++;
+        continue;
+      }
+    }
 
     if (isMatch()) {
       const opt = optionMatch(line);
@@ -306,6 +386,19 @@ function parseBlock(block: string, allowMatch: boolean, context?: string): Block
   let mode: "options" | "after" | "solution" | "trailing" = "options";
   const explanationParts: string[] = [];
   const trailing: string[] = [];
+  // Statements written like options ("A. 5/8" … "E. 3/4") followed by the real options
+  // ("(A) B < D < A") — recognised when "Choose the correct answer…" follows them or the
+  // lettering restarts at A. They're moved into the question text as a statement list.
+  let promoted = false;
+  const promoteOptionsToStatements = () => {
+    const label = (k: number) => String.fromCharCode(65 + k);
+    questionText += options.map((o, k) => ` ${label(k)}. ${o}`).join("");
+    const hindi = optionsHindi.map((h, k) => (h ? ` ${label(k)}. ${h}` : "")).join("");
+    if (hindi.trim()) questionTextHindi += hindi;
+    options.length = 0;
+    optionsHindi.length = 0;
+    promoted = true;
+  };
   for (; i < lines.length; i++) {
     const line = lines[i];
     if (mode === "trailing") {
@@ -339,6 +432,18 @@ function parseBlock(block: string, allowMatch: boolean, context?: string): Block
         const last = explanationParts.length - 1;
         explanationParts[last] = explanationParts[last] ? `${explanationParts[last]} ${line}` : line;
       }
+    } else if (!promoted && options.length >= 2 && (INSTRUCTION_LINE.test(line) || opt?.letter === "A")) {
+      promoteOptionsToStatements();
+      if (opt) {
+        options.push(opt.body);
+        optionsHindi.push("");
+      } else {
+        questionText += `\n${line}`;
+      }
+    } else if (promoted && options.length === 0 && (DEVANAGARI_TEXT.test(line) || INSTRUCTION_LINE.test(line))) {
+      // "नीचे दिए गए विकल्पों में से सही उत्तर चुनिए:" after the moved statements.
+      if (DEVANAGARI_TEXT.test(line)) questionTextHindi += `\n${line}`;
+      else questionText += `\n${line}`;
     } else if (opt) {
       options.push(opt.body);
       optionsHindi.push("");
@@ -377,7 +482,7 @@ function parseBlock(block: string, allowMatch: boolean, context?: string): Block
       negativeMarks,
       matchLeft: usedMatch ? matchLeft : undefined,
       matchRight: usedMatch ? matchRight : undefined,
-      context: context || undefined,
+      context: [context, bodyTable.length ? formatContext(bodyTable) : ""].filter(Boolean).join("\n") || undefined,
       explanation: explanation || undefined,
     },
   };
@@ -395,19 +500,35 @@ export function parseMockTestText(raw: string): { questions: ParsedQuestion[]; e
   const questions: ParsedQuestion[] = [];
 
   const text = raw.replace(/\r\n/g, "\n").replace(/\u00a0/g, " ");
-  const blocks = text.split(/\n(?=\s*Q\s*\d+\s*[.):])/i);
+  // Split only where a line itself starts with "Q<n>." \u2014 not across blank lines, which
+  // would leave empty blocks between a passage and its question.
+  const blocks = text.split(/\n(?=[ \t]*Q\s*\d+\s*[.):])/i);
 
   // Lines that precede a question (before Q1, or after the previous question's solution).
   let pending: string[] = [];
+  // A passage that says it covers a range ("Questions 1\u20135", "Q. 6 to 10") is reused
+  // for every question up to the end of that range.
+  let shared: { context: string; until: number } | null = null;
   const cleanLines = (b: string) =>
     b.split("\n").map((l) => l.trim()).filter((l) => l && !PAGE_MARKER.test(l));
 
   for (const block of blocks) {
     if (!QUESTION_START.test(block.trim())) {
-      pending = cleanLines(block);
+      const lines = cleanLines(block);
+      if (lines.length) pending = lines;
       continue;
     }
-    const context = pending.length ? formatContext(pending) : undefined;
+    const qNumber = Number(block.trim().match(/^Q\s*(\d+)/i)?.[1] ?? 0);
+    let context: string | undefined;
+    if (pending.length) {
+      context = formatContext(pending);
+      const range = pending.join(" ").match(QUESTION_RANGE);
+      shared = range && Number(range[2]) > qNumber ? { context, until: Number(range[2]) } : null;
+    } else if (shared && qNumber > 0 && qNumber <= shared.until) {
+      context = shared.context;
+    } else {
+      shared = null;
+    }
     let result = parseBlock(block, true, context);
     // A normal question that merely mentions "match" (e.g. "Who won the match?") —
     // retry it as a plain MCQ if the match-table reading didn't work out.

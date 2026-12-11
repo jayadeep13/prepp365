@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, XCircle, MinusCircle, Trophy, Clock, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MatchTable } from "@/components/mock-tests/match-table";
-import { QuestionText } from "@/components/mock-tests/question-text";
+import { BilingualQuestion } from "@/components/mock-tests/question-text";
 import { QuestionContext } from "@/components/mock-tests/question-context";
 
 type Question = {
@@ -113,13 +113,13 @@ export default function MockTestResultPage({
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-mono font-semibold text-ink-faint">Q{i + 1}</p>
                     <QuestionContext text={q.context} compact />
-                    <QuestionText text={q.text} variant="compact" hasStructuredMatch={Boolean(q.matchLeft?.length)} />
-                    <MatchTable left={q.matchLeft} right={q.matchRight} compact />
-                    {q.textHindi && (
-                      <div className="mt-2 opacity-80">
-                        <QuestionText text={q.textHindi} variant="secondary" hasStructuredMatch={Boolean(q.matchLeft?.length)} />
-                      </div>
-                    )}
+                    <BilingualQuestion
+                      text={q.text}
+                      textHindi={q.textHindi}
+                      compact
+                      hasStructuredMatch={Boolean(q.matchLeft?.length)}
+                      structuredMatch={<MatchTable left={q.matchLeft} right={q.matchRight} compact />}
+                    />
                   </div>
                 </div>
                 <div className="mt-3 ml-6 space-y-1.5">

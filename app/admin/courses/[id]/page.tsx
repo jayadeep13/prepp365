@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus, Trash2, PlayCircle, FileText, ClipboardList, Lock, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CloudinaryUploader } from "@/components/admin/cloudinary-uploader";
+import { ReorderControls, dragItemClass, moveItem, useDragReorder } from "@/components/admin/reorder";
 
 type Lesson = {
   _id: string;
@@ -82,6 +83,49 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
       .catch(() => setError("Couldn't load this course. It may have been deleted."));
   }
   useEffect(load, [id]);
+
+  const [reorderSaving, setReorderSaving] = useState(false);
+  const [reorderSaved, setReorderSaved] = useState(false);
+
+  /** Moves a chapter (group "chapters"), a lesson (group "lessons:<chapterId>") or a material (group "materials"), then saves the new order. */
+  async function reorder(group: string, from: number, to: number) {
+    if (!course || reorderSaving) return;
+    let next: CourseData;
+    let body: Record<string, unknown>;
+    if (group === "materials") {
+      next = { ...course, materials: moveItem(course.materials, from, to) };
+      body = { materials: next.materials.map((m) => m._id) };
+    } else {
+      const curriculum =
+        group === "chapters"
+          ? moveItem(course.curriculum, from, to)
+          : course.curriculum.map((ch) =>
+              group === `lessons:${ch._id}` ? { ...ch, lessons: moveItem(ch.lessons, from, to) } : ch
+            );
+      next = { ...course, curriculum };
+      body = { chapters: curriculum.map((ch) => ({ id: ch._id, lessonIds: ch.lessons.map((l) => l._id) })) };
+    }
+    setCourse(next);
+    setReorderSaving(true);
+    setReorderSaved(false);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/courses/${id}/reorder`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not save the new order");
+      setReorderSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the new order");
+      load();
+    } finally {
+      setReorderSaving(false);
+    }
+  }
+  const dnd = useDragReorder(reorder);
 
   function tierValue(months: number, field: "price" | "mrp"): number {
     return detailsForm?.pricingTiers?.find((t) => t.months === months)?.[field] ?? 0;
@@ -365,11 +409,27 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
       {error && <p className="mt-4 text-xs text-red-400">{error}</p>}
 
       {/* Curriculum */}
-      <div className="mt-8 space-y-5">
-        {course.curriculum.map((ch) => (
-          <div key={ch._id} className="rounded-card border border-white/10 bg-white/5 overflow-hidden">
-            <div className="bg-white/5 px-5 py-3 flex items-center justify-between">
-              <p className="font-display text-sm font-semibold text-white">{ch.title}</p>
+      <div className="mt-8 flex items-center justify-between gap-3">
+        <p className="text-xs text-white/50">
+          Drag the grip handle or use the arrows to reorder chapters, lessons and materials. The new order saves automatically and is what students see.
+        </p>
+        <span className="shrink-0 text-xs">
+          {reorderSaving ? <span className="text-white/50">Saving order…</span> : reorderSaved ? <span className="text-green-400">Order saved</span> : null}
+        </span>
+      </div>
+      <div className="mt-4 space-y-5">
+        {course.curriculum.map((ch, ci) => (
+          <div key={ch._id} {...dnd.itemProps("chapters", ci)} className={`rounded-card border border-white/10 bg-white/5 overflow-hidden ${dragItemClass}`}>
+            <div className="bg-white/5 px-5 py-3 flex items-center justify-between gap-3">
+              <ReorderControls
+                index={ci}
+                count={course.curriculum.length}
+                onMove={(f, t) => reorder("chapters", f, t)}
+                handle={dnd.handleProps("chapters", ci)}
+                label="chapter"
+                disabled={reorderSaving}
+              />
+              <p className="flex-1 font-display text-sm font-semibold text-white">{ch.title}</p>
               <button
                 onClick={() => setLessonFormChapter(lessonFormChapter === ch._id ? null : ch._id)}
                 className="flex items-center gap-1 text-xs font-semibold text-purple-400"
@@ -379,10 +439,19 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
             </div>
 
             <ul className="divide-y divide-white/10">
-              {ch.lessons.map((l) => {
+              {ch.lessons.map((l, li) => {
                 const Icon = typeIcon[l.type];
+                const group = `lessons:${ch._id}`;
                 return (
-                  <li key={l._id} className="flex items-center gap-3 px-5 py-3">
+                  <li key={l._id} {...dnd.itemProps(group, li)} className={`flex items-center gap-3 px-5 py-3 ${dragItemClass}`}>
+                    <ReorderControls
+                      index={li}
+                      count={ch.lessons.length}
+                      onMove={(f, t) => reorder(group, f, t)}
+                      handle={dnd.handleProps(group, li)}
+                      label="lesson"
+                      disabled={reorderSaving}
+                    />
                     <Icon size={16} className="text-purple-400 shrink-0" />
                     <span className="flex-1 text-sm text-white/90">{l.title}</span>
                     <button
@@ -484,8 +553,16 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
 
         <div className="rounded-card border border-white/10 bg-white/5 overflow-hidden">
           <ul className="divide-y divide-white/10">
-            {course.materials.map((m) => (
-              <li key={m._id} className="flex items-center gap-3 px-5 py-3">
+            {course.materials.map((m, mi) => (
+              <li key={m._id} {...dnd.itemProps("materials", mi)} className={`flex items-center gap-3 px-5 py-3 ${dragItemClass}`}>
+                <ReorderControls
+                  index={mi}
+                  count={course.materials.length}
+                  onMove={(f, t) => reorder("materials", f, t)}
+                  handle={dnd.handleProps("materials", mi)}
+                  label="material"
+                  disabled={reorderSaving}
+                />
                 <FileText size={16} className="text-purple-400 shrink-0" />
                 <span className="flex-1 text-sm text-white/90">{m.title}</span>
                 <button

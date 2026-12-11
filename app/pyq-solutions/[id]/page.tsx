@@ -4,7 +4,7 @@ import { Lock } from "lucide-react";
 import { getPyq } from "@/lib/db/pyqs";
 import { getSession } from "@/lib/auth/session";
 import { hasMockTestAccess } from "@/lib/auth/has-mocktest-access";
-import { playableVideoUrl, deliveryTypeOf } from "@/lib/cloudinary";
+import { streamingVideoSources, deliveryTypeOf } from "@/lib/cloudinary";
 import { VideoPlayer } from "@/components/learn/video-player";
 import { PdfViewer } from "@/components/learn/pdf-viewer";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +22,7 @@ export default async function PyqSolutionPage({ params }: { params: Promise<{ id
 
   const videoSrc =
     hasAccess && item.videoUrl
-      ? playableVideoUrl(item.videoUrl, item.videoPublicId)
+      ? streamingVideoSources(item.videoUrl, item.videoPublicId)
       : null;
 
   return (
@@ -70,7 +70,7 @@ export default async function PyqSolutionPage({ params }: { params: Promise<{ id
             <section>
               <h2 className="font-display font-semibold text-ink mb-3">Video solution</h2>
               <VideoPlayer
-                src={videoSrc}
+                {...videoSrc}
                 publicId={item.videoPublicId}
                 deliveryType={deliveryTypeOf(item.videoUrl)}
               />
