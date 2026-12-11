@@ -148,7 +148,16 @@ export function BilingualQuestion({
   hasStructuredMatch = false,
   compact = false,
   structuredMatch,
+  optionsEn,
+  optionsHi,
 }: {
+  /**
+   * Exam-paper layout: English question + English options, divider, Hindi
+   * question + Hindi options. When given, each language's instruction stays
+   * in its own half instead of being paired under the English part.
+   */
+  optionsEn?: React.ReactNode;
+  optionsHi?: React.ReactNode;
   text: string;
   textHindi?: string;
   /** The saved match table (matchLeft / matchRight), placed right under the English question. */
@@ -171,6 +180,31 @@ export function BilingualQuestion({
   const enCls = compact ? "text-sm text-ink font-medium" : "font-display text-lg text-ink leading-relaxed";
   const hiCls = "text-sm text-ink-soft leading-relaxed";
   const instrCls = compact ? "text-sm text-purple-700" : "text-base text-purple-800";
+
+  if (optionsEn) {
+    return (
+      <div>
+        {en.intro && <p className={`${enCls} whitespace-pre-line`}>{en.intro}</p>}
+        <StatementList items={en.items} size={compact ? "sm" : "base"} />
+        {en.match && (
+          <MatchTable left={en.match.left.map((t) => ({ text: t }))} right={en.match.right.map((t) => ({ text: t }))} compact={compact} />
+        )}
+        {structuredMatch}
+        {en.instruction && <p className={`mt-3 font-semibold ${instrCls}`}>{en.instruction}</p>}
+        <div className={compact ? "mt-2" : "mt-4"}>{optionsEn}</div>
+
+        <div className="mt-5 border-t border-dashed border-surface-line pt-4">
+          {hi?.intro && <p className={`${hiCls} whitespace-pre-line`}>{hi.intro}</p>}
+          <StatementList items={hiItems} size="sm" />
+          {hiMatch && (
+            <MatchTable left={hiMatch.left.map((t) => ({ text: t }))} right={hiMatch.right.map((t) => ({ text: t }))} compact />
+          )}
+          {hi?.instruction && <p className={`mt-3 font-semibold ${instrCls}`}>{hi.instruction}</p>}
+          <div className={compact ? "mt-2" : "mt-4"}>{optionsHi}</div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>

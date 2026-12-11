@@ -98,6 +98,27 @@ export default function MockTestResultPage({
         <div className="space-y-4">
           {questions.map((q, i) => {
             const selected = answerMap.get(q._id);
+            const split = Boolean(q.textHindi?.trim()) && q.options.every((_, oi) => Boolean(q.optionsHindi?.[oi]?.trim()));
+            const renderOptions = (lang: "en" | "hi" | "both") => (
+              <div className="space-y-1.5">
+                {q.options.map((opt, oi) => (
+                  <div
+                    key={oi}
+                    className={cn(
+                      "rounded-lg px-3 py-2 text-xs",
+                      oi === q.correctIndex
+                        ? "bg-green-50 text-green-700 font-semibold"
+                        : oi === selected
+                          ? "bg-red-50 text-red-700"
+                          : "text-ink-faint"
+                    )}
+                  >
+                    {String.fromCharCode(65 + oi)}. {lang === "hi" ? q.optionsHindi?.[oi] : opt}
+                    {lang === "both" && q.optionsHindi?.[oi] && <span className="block opacity-70 mt-0.5">{q.optionsHindi[oi]}</span>}
+                  </div>
+                ))}
+              </div>
+            );
             const isCorrect = selected === q.correctIndex;
             const isUnattempted = selected === null || selected === undefined;
             return (
@@ -119,27 +140,12 @@ export default function MockTestResultPage({
                       compact
                       hasStructuredMatch={Boolean(q.matchLeft?.length)}
                       structuredMatch={<MatchTable left={q.matchLeft} right={q.matchRight} compact />}
+                      optionsEn={split ? renderOptions("en") : undefined}
+                      optionsHi={split ? renderOptions("hi") : undefined}
                     />
                   </div>
                 </div>
-                <div className="mt-3 ml-6 space-y-1.5">
-                  {q.options.map((opt, oi) => (
-                    <div
-                      key={oi}
-                      className={cn(
-                        "rounded-lg px-3 py-2 text-xs",
-                        oi === q.correctIndex
-                          ? "bg-green-50 text-green-700 font-semibold"
-                          : oi === selected
-                            ? "bg-red-50 text-red-700"
-                            : "text-ink-faint"
-                      )}
-                    >
-                      {String.fromCharCode(65 + oi)}. {opt}
-                      {q.optionsHindi?.[oi] && <span className="block opacity-70 mt-0.5">{q.optionsHindi[oi]}</span>}
-                    </div>
-                  ))}
-                </div>
+                {!split && <div className="mt-3 ml-6">{renderOptions("both")}</div>}
                 {q.explanation && (
                   <div className="mt-3 ml-6 rounded-xl border border-green-100 bg-green-50/50 px-3.5 py-3">
                     <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-green-700">

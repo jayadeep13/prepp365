@@ -145,6 +145,44 @@ export default function MockTestAttemptPage({ params }: { params: Promise<{ slug
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;
 
+  // Exam-paper layout when every option has a Hindi version: English question
+  // + English options, then Hindi question + Hindi options (same answer).
+  const split = Boolean(q.textHindi?.trim()) && q.options.every((_, i) => Boolean(q.optionsHindi?.[i]?.trim()));
+
+  function renderOptions(lang: "en" | "hi" | "both") {
+    return (
+      <div className={cn("space-y-2.5", lang === "both" && "mt-6")}>
+        {q.options.map((opt, i) => (
+          <button
+            key={i}
+            onClick={() => setAnswers((a) => ({ ...a, [q._id]: i }))}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors",
+              answers[q._id] === i
+                ? "border-purple-400 bg-purple-50 text-purple-800 font-medium"
+                : "border-surface-line hover:bg-surface-tint"
+            )}
+          >
+            <span
+              className={cn(
+                "grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] font-bold",
+                answers[q._id] === i ? "border-purple-500 bg-purple-500 text-white" : "border-surface-line text-ink-faint"
+              )}
+            >
+              {String.fromCharCode(65 + i)}
+            </span>
+            <span className="whitespace-pre-line">
+              {lang === "hi" ? q.optionsHindi?.[i] : opt}
+              {lang === "both" && q.optionsHindi?.[i] && (
+                <span className="block text-xs text-ink-faint mt-0.5">{q.optionsHindi[i]}</span>
+              )}
+            </span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="container-page py-8">
       <div className="flex items-center justify-between mb-6">
@@ -174,36 +212,12 @@ export default function MockTestAttemptPage({ params }: { params: Promise<{ slug
               textHindi={q.textHindi}
               hasStructuredMatch={Boolean(q.matchLeft?.length)}
               structuredMatch={<MatchTable left={q.matchLeft} right={q.matchRight} />}
+              optionsEn={split ? renderOptions("en") : undefined}
+              optionsHi={split ? renderOptions("hi") : undefined}
             />
           </div>
 
-          <div className="mt-6 space-y-2.5">
-            {q.options.map((opt, i) => (
-              <button
-                key={i}
-                onClick={() => setAnswers((a) => ({ ...a, [q._id]: i }))}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors",
-                  answers[q._id] === i
-                    ? "border-purple-400 bg-purple-50 text-purple-800 font-medium"
-                    : "border-surface-line hover:bg-surface-tint"
-                )}
-              >
-                <span
-                  className={cn(
-                    "grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] font-bold",
-                    answers[q._id] === i ? "border-purple-500 bg-purple-500 text-white" : "border-surface-line text-ink-faint"
-                  )}
-                >
-                  {String.fromCharCode(65 + i)}
-                </span>
-                <span className="whitespace-pre-line">
-                  {opt}
-                  {q.optionsHindi?.[i] && <span className="block text-xs text-ink-faint mt-0.5">{q.optionsHindi[i]}</span>}
-                </span>
-              </button>
-            ))}
-          </div>
+          {!split && renderOptions("both")}
 
           <div className="mt-6 flex items-center justify-between">
             <Button
