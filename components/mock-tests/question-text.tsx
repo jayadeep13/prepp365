@@ -135,6 +135,22 @@ function toSection(text: string | undefined, structuredMatch: boolean): Section 
   return { intro: parsed.intro, items: parsed.items, instruction: parsed.outro };
 }
 
+const DEVANAGARI_RE = /[\u0900-\u097F]/;
+
+/**
+ * Some questions were saved with the Hindi lines inside the English text and
+ * no separate Hindi text ("The biogas is…\n\nबायोगैस…"). Splits those lines
+ * back out so each language shows in its own half.
+ */
+export function separateLanguages(text: string, textHindi?: string): { text: string; textHindi?: string } {
+  if (textHindi?.trim() || !DEVANAGARI_RE.test(text) || !text.includes("\n")) return { text, textHindi };
+  const lines = text.split("\n");
+  const en = lines.filter((l) => !DEVANAGARI_RE.test(l)).join("\n").trim();
+  const hi = lines.filter((l) => DEVANAGARI_RE.test(l)).join("\n").trim();
+  if (!en) return { text, textHindi };
+  return { text: en, textHindi: hi };
+}
+
 /**
  * English + Hindi question, laid out the way students read an exam paper:
  *   English question and its statements
@@ -169,6 +185,7 @@ export function BilingualQuestion({
   /** Smaller type for the result page. */
   compact?: boolean;
 }) {
+  ({ text, textHindi } = separateLanguages(text, textHindi));
   const en = toSection(text, hasStructuredMatch) ?? { intro: "", items: [], instruction: "" };
   const hi = toSection(textHindi, hasStructuredMatch);
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, XCircle, MinusCircle, Trophy, Clock, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MatchTable } from "@/components/mock-tests/match-table";
-import { BilingualQuestion } from "@/components/mock-tests/question-text";
+import { BilingualQuestion, separateLanguages } from "@/components/mock-tests/question-text";
 import { QuestionContext } from "@/components/mock-tests/question-context";
 
 type Question = {
@@ -99,7 +99,7 @@ export default function MockTestResultPage({
           {questions.map((q, i) => {
             const selected = answerMap.get(q._id);
             const split =
-              Boolean(q.textHindi?.trim()) ||
+              Boolean(separateLanguages(q.text, q.textHindi).textHindi?.trim()) ||
               Boolean(q.optionsHindi?.some((o) => o?.trim())) ||
               Boolean([...(q.matchLeft ?? []), ...(q.matchRight ?? [])].some((m) => m.textHindi?.trim()));
             const renderOptions = (lang: "en" | "hi" | "both") => (

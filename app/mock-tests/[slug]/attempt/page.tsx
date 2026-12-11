@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/auth/use-session";
 import { cn } from "@/lib/utils";
 import { MatchTable } from "@/components/mock-tests/match-table";
-import { BilingualQuestion } from "@/components/mock-tests/question-text";
+import { BilingualQuestion, separateLanguages } from "@/components/mock-tests/question-text";
 import { QuestionContext } from "@/components/mock-tests/question-context";
 
 type MatchItem = { text: string; textHindi?: string };
@@ -149,7 +149,7 @@ export default function MockTestAttemptPage({ params }: { params: Promise<{ slug
   // + English options, then Hindi question + Hindi options (same answer).
   // Any Hindi on the question switches it on; a missing Hindi option falls back to the English text.
   const split =
-    Boolean(q.textHindi?.trim()) ||
+    Boolean(separateLanguages(q.text, q.textHindi).textHindi?.trim()) ||
     Boolean(q.optionsHindi?.some((o) => o?.trim())) ||
     Boolean([...(q.matchLeft ?? []), ...(q.matchRight ?? [])].some((m) => m.textHindi?.trim()));
 

@@ -153,11 +153,15 @@ const MATCH_COMBINED = /^\(?([A-Z])[.)]\s*(.+?)\s+\(?(\d{1,2}|i{1,3}|iv|v|vi{1,3
 // An option whose body is an answer code such as "A-2, B-1, C-3", "A→2 B→1" or "2 1 3 4".
 const MAPPING_OPTION = /^(?:[A-Z]\s*[-–→:=>]+\s*\(?(?:\d{1,2}|[ivx]{1,4})\)?[\s,;]*){2,}$|^(?:\(?(?:\d{1,2}|[ivx]{1,4})\)?[\s,;-]+){1,}\(?(?:\d{1,2}|[ivx]{1,4})\)?$/i;
 
-function optionMatch(line: string): { letter: string; body: string } | null {
+function optionMatch(line: string): { letter: string; raw: string; body: string } | null {
   const m = line.match(OPTION_LINE);
   if (!m) return null;
-  return { letter: (m[1] ?? m[2]).toUpperCase(), body: m[3].trim() };
+  return { letter: (m[1] ?? m[2]).toUpperCase(), raw: m[1] ?? m[2], body: m[3].trim() };
 }
+
+// A Hindi code combination like "(a), (c) और (e)" — the translation of the option above it,
+// not a new option "(a)".
+const HINDI_CODE_COMBO = /^\([a-z]\)\s*(?:,|और|तथा|एवं|and\b)/;
 
 function appendHindi(item: MatchItem, line: string) {
   item.textHindi = item.textHindi ? `${item.textHindi} ${line}` : line;
@@ -390,6 +394,7 @@ function parseBlock(block: string, allowMatch: boolean, context?: string): Block
   // ("(A) B < D < A") — recognised when "Choose the correct answer…" follows them or the
   // lettering restarts at A. They're moved into the question text as a statement list.
   let promoted = false;
+  let lastRaw = "";
   const promoteOptionsToStatements = () => {
     const label = (k: number) => String.fromCharCode(65 + k);
     questionText += options.map((o, k) => ` ${label(k)}. ${o}`).join("");
@@ -437,6 +442,7 @@ function parseBlock(block: string, allowMatch: boolean, context?: string): Block
       if (opt) {
         options.push(opt.body);
         optionsHindi.push("");
+        lastRaw = opt.raw;
       } else {
         questionText += `\n${line}`;
       }
@@ -444,9 +450,16 @@ function parseBlock(block: string, allowMatch: boolean, context?: string): Block
       // "नीचे दिए गए विकल्पों में से सही उत्तर चुनिए:" after the moved statements.
       if (DEVANAGARI_TEXT.test(line)) questionTextHindi += `\n${line}`;
       else questionText += `\n${line}`;
+    } else if (opt && options.length > 0 && DEVANAGARI_TEXT.test(line) && (HINDI_CODE_COMBO.test(line) || opt.raw === lastRaw)) {
+      // Hindi repeated with a label: "(a) डेटा संग्रहण" under "(a) Data collecting" is its
+      // translation; "(a), (c) और (e)" under "(A) (a), (c) and (e)" likewise (keep the codes).
+      const hindi = HINDI_CODE_COMBO.test(line) ? line : opt.body;
+      const last = options.length - 1;
+      optionsHindi[last] = optionsHindi[last] ? `${optionsHindi[last]} ${hindi}` : hindi;
     } else if (opt) {
       options.push(opt.body);
       optionsHindi.push("");
+      lastRaw = opt.raw;
     } else if (DEVANAGARI_TEXT.test(line) && options.length > 0) {
       // An unlettered Devanagari line right after an option is that option's Hindi translation.
       const last = options.length - 1;
