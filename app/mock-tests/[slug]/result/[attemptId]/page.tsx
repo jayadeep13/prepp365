@@ -98,7 +98,10 @@ export default function MockTestResultPage({
         <div className="space-y-4">
           {questions.map((q, i) => {
             const selected = answerMap.get(q._id);
-            const split = Boolean(q.textHindi?.trim()) && q.options.every((_, oi) => Boolean(q.optionsHindi?.[oi]?.trim()));
+            const split =
+              Boolean(q.textHindi?.trim()) ||
+              Boolean(q.optionsHindi?.some((o) => o?.trim())) ||
+              Boolean([...(q.matchLeft ?? []), ...(q.matchRight ?? [])].some((m) => m.textHindi?.trim()));
             const renderOptions = (lang: "en" | "hi" | "both") => (
               <div className="space-y-1.5">
                 {q.options.map((opt, oi) => (
@@ -113,7 +116,7 @@ export default function MockTestResultPage({
                           : "text-ink-faint"
                     )}
                   >
-                    {String.fromCharCode(65 + oi)}. {lang === "hi" ? q.optionsHindi?.[oi] : opt}
+                    {String.fromCharCode(65 + oi)}. {lang === "hi" ? q.optionsHindi?.[oi]?.trim() || opt : opt}
                     {lang === "both" && q.optionsHindi?.[oi] && <span className="block opacity-70 mt-0.5">{q.optionsHindi[oi]}</span>}
                   </div>
                 ))}
@@ -139,7 +142,8 @@ export default function MockTestResultPage({
                       textHindi={q.textHindi}
                       compact
                       hasStructuredMatch={Boolean(q.matchLeft?.length)}
-                      structuredMatch={<MatchTable left={q.matchLeft} right={q.matchRight} compact />}
+                      structuredMatch={<MatchTable left={q.matchLeft} right={q.matchRight} compact lang={split ? "en" : "both"} />}
+                      structuredMatchHi={split ? <MatchTable left={q.matchLeft} right={q.matchRight} compact lang="hi" /> : undefined}
                       optionsEn={split ? renderOptions("en") : undefined}
                       optionsHi={split ? renderOptions("hi") : undefined}
                     />

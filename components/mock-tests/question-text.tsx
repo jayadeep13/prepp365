@@ -150,7 +150,10 @@ export function BilingualQuestion({
   structuredMatch,
   optionsEn,
   optionsHi,
+  structuredMatchHi,
 }: {
+  /** Hindi copy of the saved match table, shown in the Hindi half of the exam-paper layout. */
+  structuredMatchHi?: React.ReactNode;
   /**
    * Exam-paper layout: English question + English options, divider, Hindi
    * question + Hindi options. When given, each language's instruction stays
@@ -199,6 +202,7 @@ export function BilingualQuestion({
           {hiMatch && (
             <MatchTable left={hiMatch.left.map((t) => ({ text: t }))} right={hiMatch.right.map((t) => ({ text: t }))} compact />
           )}
+          {structuredMatchHi}
           {hi?.instruction && <p className={`mt-3 font-semibold ${instrCls}`}>{hi.instruction}</p>}
           <div className={compact ? "mt-2" : "mt-4"}>{optionsHi}</div>
         </div>

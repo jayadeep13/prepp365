@@ -147,7 +147,11 @@ export default function MockTestAttemptPage({ params }: { params: Promise<{ slug
 
   // Exam-paper layout when every option has a Hindi version: English question
   // + English options, then Hindi question + Hindi options (same answer).
-  const split = Boolean(q.textHindi?.trim()) && q.options.every((_, i) => Boolean(q.optionsHindi?.[i]?.trim()));
+  // Any Hindi on the question switches it on; a missing Hindi option falls back to the English text.
+  const split =
+    Boolean(q.textHindi?.trim()) ||
+    Boolean(q.optionsHindi?.some((o) => o?.trim())) ||
+    Boolean([...(q.matchLeft ?? []), ...(q.matchRight ?? [])].some((m) => m.textHindi?.trim()));
 
   function renderOptions(lang: "en" | "hi" | "both") {
     return (
@@ -172,7 +176,7 @@ export default function MockTestAttemptPage({ params }: { params: Promise<{ slug
               {String.fromCharCode(65 + i)}
             </span>
             <span className="whitespace-pre-line">
-              {lang === "hi" ? q.optionsHindi?.[i] : opt}
+              {lang === "hi" ? q.optionsHindi?.[i]?.trim() || opt : opt}
               {lang === "both" && q.optionsHindi?.[i] && (
                 <span className="block text-xs text-ink-faint mt-0.5">{q.optionsHindi[i]}</span>
               )}
@@ -211,7 +215,8 @@ export default function MockTestAttemptPage({ params }: { params: Promise<{ slug
               text={q.text}
               textHindi={q.textHindi}
               hasStructuredMatch={Boolean(q.matchLeft?.length)}
-              structuredMatch={<MatchTable left={q.matchLeft} right={q.matchRight} />}
+              structuredMatch={<MatchTable left={q.matchLeft} right={q.matchRight} lang={split ? "en" : "both"} />}
+              structuredMatchHi={split ? <MatchTable left={q.matchLeft} right={q.matchRight} lang="hi" /> : undefined}
               optionsEn={split ? renderOptions("en") : undefined}
               optionsHi={split ? renderOptions("hi") : undefined}
             />
