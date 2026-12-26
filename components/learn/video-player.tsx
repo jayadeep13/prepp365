@@ -13,6 +13,28 @@ const SUBTITLE_LANGS = [
 ] as const;
 type SubtitleLang = "off" | (typeof SUBTITLE_LANGS)[number]["code"];
 
+type WebkitDocument = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+
+function fullscreenElement(): Element | null {
+  return document.fullscreenElement ?? (document as WebkitDocument).webkitFullscreenElement ?? null;
+}
+
+type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void> };
+
+/** On phones, turn the screen sideways for full-screen lessons (ignored where unsupported). */
+function lockLandscape() {
+  if (!window.matchMedia("(pointer: coarse)").matches) return;
+  (screen.orientation as LockableOrientation | undefined)?.lock?.("landscape").catch(() => {});
+}
+
+function unlockOrientation() {
+  try {
+    screen.orientation?.unlock?.();
+  } catch {
+    // Not supported — nothing to undo.
+  }
+}
+
 export function VideoPlayer({
   src,
   fallbackSrc,
@@ -73,9 +95,21 @@ export function VideoPlayer({
   }
 
   useEffect(() => {
-    const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    const onChange = () => {
+      const el = fullscreenElement();
+      setFullscreen(Boolean(el) && el === containerRef.current);
+      // Some phones (Android Chrome "rotate to full screen") put the bare <video> in full
+      // screen, where our own control bar can't show — give it the native controls there.
+      const video = videoRef.current;
+      if (video) video.controls = Boolean(el) && el === video;
+      if (!el) unlockOrientation();
+    };
     document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+    };
   }, []);
 
   // Show only the selected subtitle track.
@@ -88,10 +122,24 @@ export function VideoPlayer({
   }, [subtitle]);
 
   function toggleFullscreen() {
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
+    setSpeedMenuOpen(false);
+    setCcMenuOpen(false);
+    const doc = document as WebkitDocument;
+    if (fullscreenElement()) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else doc.webkitExitFullscreen?.();
+      return;
+    }
+    const box = containerRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null;
+    const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+    // iPhone Safari can only make the <video> itself full screen (with Apple's own controls).
+    const nativeVideo = () => video?.webkitEnterFullscreen?.();
+    if (box?.requestFullscreen) {
+      box.requestFullscreen().then(lockLandscape).catch(nativeVideo);
+    } else if (box?.webkitRequestFullscreen) {
+      box.webkitRequestFullscreen();
     } else {
-      containerRef.current?.requestFullscreen();
+      nativeVideo();
     }
   }
 
@@ -190,15 +238,20 @@ export function VideoPlayer({
   }
 
   return (
-    <div ref={containerRef} className="rounded-card overflow-hidden bg-black">
-      <div className="relative aspect-video">
+    <div
+      ref={containerRef}
+      className={cn("overflow-hidden bg-black", fullscreen ? "flex h-full w-full flex-col" : "rounded-card")}
+    >
+      {/* In full screen the video takes the space left above the control bar, so the
+          controls always stay on screen whatever the screen shape. */}
+      <div className={cn("relative", fullscreen ? "min-h-0 flex-1" : "aspect-video")}>
         <video
           ref={videoRef}
           src={currentSrc}
           poster={poster}
           preload="metadata"
           playsInline
-          className="h-full w-full"
+          className="h-full w-full object-contain"
           controlsList="nodownload noremoteplayback"
           disablePictureInPicture
           onContextMenu={(e) => e.preventDefault()}
@@ -245,7 +298,7 @@ export function VideoPlayer({
       </div>
 
       {/* Controls */}
-      <div className="bg-ink px-4 py-3">
+      <div className={cn("shrink-0 bg-ink px-4 py-3", fullscreen && "pb-[max(0.75rem,env(safe-area-inset-bottom))]")}>
         <div onClick={handleSeek} className="h-1.5 w-full cursor-pointer rounded-full bg-white/15 mb-3 overflow-hidden">
           <div className="h-full bg-brand-gradient" style={{ width: `${progress}%` }} />
         </div>
