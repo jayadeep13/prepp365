@@ -50,6 +50,9 @@ const mockTestSchema = new Schema(
     questions: [questionSchema],
     isPublished: { type: Boolean, default: false },
     isFree: { type: Boolean, default: false },
+    // Position in the admin list and on the student page (set by drag-to-reorder).
+    // Tests without one (newly created) come first, newest on top.
+    sortOrder: { type: Number, index: true },
   },
   { timestamps: true }
 );

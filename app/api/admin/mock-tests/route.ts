@@ -19,7 +19,7 @@ export async function GET() {
   const tests = await MockTestModel.find()
     .select("title slug examTag type durationMinutes negativeMarking questions isPublished isFree category")
     .populate("category", "name slug")
-    .sort({ createdAt: -1 })
+    .sort({ sortOrder: 1, createdAt: -1 })
     .lean();
 
   return NextResponse.json({

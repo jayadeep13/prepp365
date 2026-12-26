@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
   const tests = await MockTestModel.find(filter)
     .select("-questions.correctIndex -questions.explanation")
     .populate("category", "name slug")
+    .sort({ sortOrder: 1, createdAt: -1 })
     .lean();
 
   const withCounts = tests.map((t) => ({ ...t, questionCount: t.questions?.length ?? 0, questions: undefined }));

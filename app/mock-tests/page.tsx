@@ -29,6 +29,7 @@ async function getTests(): Promise<TestRow[]> {
   const tests = await MockTestModel.find({ isPublished: true })
     .select("title slug examTag type durationMinutes questions isFree category")
     .populate("category", "name")
+    .sort({ sortOrder: 1, createdAt: -1 })
     .lean();
   return tests.map((t) => ({
     slug: t.slug,

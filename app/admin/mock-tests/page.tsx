@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, X, ClipboardList, Lock, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ReorderControls, dragItemClass, moveItem, useDragReorder } from "@/components/admin/reorder";
 
 type TestRow = {
   _id: string;
@@ -37,6 +38,37 @@ export default function AdminMockTestsPage() {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [orderStatus, setOrderStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const drag = useDragReorder((_group, from, to) => reorder(from, to));
+
+  // Optimistic: move the row now, then save the whole order. On failure, reload the real order.
+  async function reorder(from: number, to: number) {
+    if (from === to) return;
+    const next = moveItem(tests, from, to);
+    setTests(next);
+    setOrderStatus("saving");
+    try {
+      const res = await fetch("/api/admin/mock-tests/reorder", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: next.map((t) => t._id) }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Could not save order");
+      setOrderStatus("saved");
+    } catch (err) {
+      setOrderStatus("error");
+      alert(err instanceof Error ? err.message : "Could not save order");
+      load();
+    }
+  }
+
+  function promptMove(from: number) {
+    const answer = prompt(`Move "${tests[from].title}" to position (1–${tests.length}):`, String(from + 1));
+    if (!answer) return;
+    const to = Math.round(Number(answer)) - 1;
+    if (!Number.isFinite(to) || to < 0 || to >= tests.length) return alert(`Enter a number from 1 to ${tests.length}.`);
+    reorder(from, to);
+  }
 
   function load() {
     setLoading(true);
@@ -101,7 +133,11 @@ export default function AdminMockTestsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold text-white">Mock Tests</h1>
-          <p className="mt-1 text-sm text-white/50">{tests.length} tests.</p>
+          <p className="mt-1 text-sm text-white/50">
+            {tests.length} tests. Drag the handle, use the arrows, or click a number to move a test — students see the same order.
+            {orderStatus === "saving" && <span className="ml-2 text-purple-300">Saving order…</span>}
+            {orderStatus === "saved" && <span className="ml-2 text-green-400">Order saved</span>}
+          </p>
         </div>
         <Button variant="accent" size="sm" onClick={() => setFormOpen((v) => !v)} className="gap-1.5">
           {formOpen ? <X size={15} /> : <Plus size={15} />} {formOpen ? "Cancel" : "New test"}
@@ -165,6 +201,7 @@ export default function AdminMockTestsPage() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-white/10 bg-white/[0.03] text-left text-xs text-white/40 uppercase tracking-wide">
+              <th className="px-3 py-3.5 font-semibold">Order</th>
               <th className="px-5 py-3.5 font-semibold">Title</th>
               <th className="px-5 py-3.5 font-semibold">Category</th>
               <th className="px-5 py-3.5 font-semibold">Type</th>
@@ -175,8 +212,28 @@ export default function AdminMockTestsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
-            {tests.map((t) => (
-              <tr key={t._id} className="transition-colors hover:bg-white/[0.03]">
+            {tests.map((t, i) => (
+              <tr key={t._id} {...drag.itemProps("tests", i)} className={`hover:bg-white/[0.03] ${dragItemClass}`}>
+                <td className="px-3 py-2">
+                  <div className="flex items-center gap-1.5">
+                    <ReorderControls
+                      index={i}
+                      count={tests.length}
+                      onMove={reorder}
+                      handle={drag.handleProps("tests", i)}
+                      label="test"
+                      disabled={orderStatus === "saving"}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => promptMove(i)}
+                      title="Click to move this test to a position"
+                      className="min-w-[2rem] rounded-md px-1.5 py-0.5 text-xs font-mono text-white/50 hover:bg-white/10 hover:text-white"
+                    >
+                      {i + 1}
+                    </button>
+                  </div>
+                </td>
                 <td className="px-5 py-3.5 text-white/80">{t.title}</td>
                 <td className="px-5 py-3.5 text-white/50 text-xs">{t.category?.name ?? "—"}</td>
                 <td className="px-5 py-3.5 text-white/50 text-xs font-mono">{t.type}</td>
@@ -212,7 +269,7 @@ export default function AdminMockTestsPage() {
             ))}
             {!loading && tests.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-5 py-16 text-center">
+                <td colSpan={8} className="px-5 py-16 text-center">
                   <ClipboardList className="mx-auto text-white/20" size={28} />
                   <p className="mt-3 text-sm text-white/40">No mock tests yet.</p>
                   <p className="mt-1 text-xs text-white/25">Create one, then add questions from the manage screen.</p>
