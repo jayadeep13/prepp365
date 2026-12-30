@@ -14,6 +14,17 @@ export async function PATCH(
   const { id, materialId } = await params;
   const body = await req.json().catch(() => ({}));
 
+  // Only the fields sent are changed (renaming must not reset Free/Paid).
+  const set: Record<string, unknown> = {};
+  if ("isFreePreview" in body) set["materials.$[mat].isFreePreview"] = Boolean(body.isFreePreview);
+  if ("title" in body) {
+    if (typeof body.title !== "string" || !body.title.trim()) {
+      return NextResponse.json({ error: "The material name can't be empty." }, { status: 400 });
+    }
+    set["materials.$[mat].title"] = body.title.trim().slice(0, 300);
+  }
+  if (Object.keys(set).length === 0) return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
+
   try {
     await connectDB();
   } catch {
@@ -22,7 +33,7 @@ export async function PATCH(
 
   const course = await CourseModel.findByIdAndUpdate(
     id,
-    { $set: { "materials.$[mat].isFreePreview": Boolean(body.isFreePreview) } },
+    { $set: set },
     { new: true, arrayFilters: [{ "mat._id": materialId }] }
   ).lean();
 

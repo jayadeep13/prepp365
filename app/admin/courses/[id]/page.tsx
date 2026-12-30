@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus, Trash2, PlayCircle, FileText, ClipboardList, Lock, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CloudinaryUploader } from "@/components/admin/cloudinary-uploader";
+import { EditableTitle } from "@/components/admin/editable-title";
 import { ReorderControls, dragItemClass, moveItem, useDragReorder } from "@/components/admin/reorder";
 
 type Lesson = {
@@ -233,6 +234,18 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
     load();
   }
 
+  // Shared by the lesson / chapter / material rename boxes: throws so the box can show the error.
+  async function rename(url: string, title: string) {
+    const res = await fetch(url, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Could not rename");
+    load();
+  }
+
   async function toggleFreePreview(lessonId: string, current: boolean) {
     await fetch(`/api/faculty/courses/${id}/lessons/${lessonId}`, {
       method: "PATCH",
@@ -429,7 +442,12 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
                 label="chapter"
                 disabled={reorderSaving}
               />
-              <p className="flex-1 font-display text-sm font-semibold text-white">{ch.title}</p>
+              <EditableTitle
+                value={ch.title}
+                label="chapter"
+                className="flex-1 font-display text-sm font-semibold text-white"
+                onSave={(title) => rename(`/api/faculty/courses/${id}/chapters/${ch._id}`, title)}
+              />
               <button
                 onClick={() => setLessonFormChapter(lessonFormChapter === ch._id ? null : ch._id)}
                 className="flex items-center gap-1 text-xs font-semibold text-purple-400"
@@ -453,7 +471,11 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
                       disabled={reorderSaving}
                     />
                     <Icon size={16} className="text-purple-400 shrink-0" />
-                    <span className="flex-1 text-sm text-white/90">{l.title}</span>
+                    <EditableTitle
+                      value={l.title}
+                      label="lesson"
+                      onSave={(title) => rename(`/api/faculty/courses/${id}/lessons/${l._id}`, title)}
+                    />
                     <button
                       onClick={() => toggleFreePreview(l._id, Boolean(l.isFreePreview))}
                       title="Click to toggle free preview / paid"
@@ -564,7 +586,11 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
                   disabled={reorderSaving}
                 />
                 <FileText size={16} className="text-purple-400 shrink-0" />
-                <span className="flex-1 text-sm text-white/90">{m.title}</span>
+                <EditableTitle
+                  value={m.title}
+                  label="material"
+                  onSave={(title) => rename(`/api/admin/courses/${id}/materials/${m._id}`, title)}
+                />
                 <button
                   onClick={() => toggleMaterialFreePreview(m._id, Boolean(m.isFreePreview))}
                   title="Click to toggle free preview / paid"

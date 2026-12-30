@@ -14,6 +14,13 @@ export async function PATCH(
   const { id, lessonId } = await params;
   const body = await req.json().catch(() => ({}));
 
+  if ("title" in body) {
+    if (typeof body.title !== "string" || !body.title.trim()) {
+      return NextResponse.json({ error: "The lesson name can't be empty." }, { status: 400 });
+    }
+    body.title = body.title.trim().slice(0, 300);
+  }
+
   const allowed = ["title", "duration", "isFreePreview", "videoUrl", "pdfUrl"];
   const set: Record<string, unknown> = {};
   for (const key of allowed) {
@@ -25,6 +32,8 @@ export async function PATCH(
   } catch {
     return NextResponse.json({ error: "Database not connected." }, { status: 503 });
   }
+
+  if (Object.keys(set).length === 0) return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
 
   const course = await CourseModel.findByIdAndUpdate(
     id,
