@@ -2,10 +2,11 @@
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { Plus, Trash2, PlayCircle, FileText, ClipboardList, Lock, Unlock } from "lucide-react";
+import { Plus, Trash2, PlayCircle, FileText, ClipboardList, Lock, Unlock, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CloudinaryUploader } from "@/components/admin/cloudinary-uploader";
 import { EditableTitle } from "@/components/admin/editable-title";
+import { LessonPreview } from "@/components/admin/lesson-preview";
 import { ReorderControls, dragItemClass, moveItem, useDragReorder } from "@/components/admin/reorder";
 
 type Lesson = {
@@ -246,6 +247,8 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
     load();
   }
 
+  const [previewLessonId, setPreviewLessonId] = useState<string | null>(null);
+
   async function toggleFreePreview(lessonId: string, current: boolean) {
     await fetch(`/api/faculty/courses/${id}/lessons/${lessonId}`, {
       method: "PATCH",
@@ -460,8 +463,12 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
               {ch.lessons.map((l, li) => {
                 const Icon = typeIcon[l.type];
                 const group = `lessons:${ch._id}`;
+                const canPreview = l.type === "video" || l.type === "pdf";
+                const previewing = previewLessonId === l._id;
+                const togglePreview = () => setPreviewLessonId(previewing ? null : l._id);
                 return (
-                  <li key={l._id} {...dnd.itemProps(group, li)} className={`flex items-center gap-3 px-5 py-3 ${dragItemClass}`}>
+                  <li key={l._id} {...dnd.itemProps(group, li)} className={`px-5 py-3 ${dragItemClass}`}>
+                    <div className="flex items-center gap-3">
                     <ReorderControls
                       index={li}
                       count={ch.lessons.length}
@@ -470,7 +477,19 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
                       label="lesson"
                       disabled={reorderSaving}
                     />
-                    <Icon size={16} className="text-purple-400 shrink-0" />
+                    {canPreview ? (
+                      <button
+                        type="button"
+                        onClick={togglePreview}
+                        title={previewing ? "Close preview" : "Play / open this lesson here"}
+                        aria-label={`${previewing ? "Close preview of" : "Preview"} ${l.title}`}
+                        className="shrink-0 rounded-full text-purple-400 hover:text-purple-300"
+                      >
+                        <Icon size={16} />
+                      </button>
+                    ) : (
+                      <Icon size={16} className="text-purple-400 shrink-0" />
+                    )}
                     <EditableTitle
                       value={l.title}
                       label="lesson"
@@ -488,10 +507,28 @@ export default function AdminCourseManagePage({ params }: { params: Promise<{ id
                       {l.isFreePreview ? <Unlock size={12} /> : <Lock size={12} />}
                       {l.isFreePreview ? "Free" : "Paid"}
                     </button>
+                    {canPreview && (
+                      <button
+                        type="button"
+                        onClick={togglePreview}
+                        className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          previewing ? "bg-purple-500/25 text-purple-200" : "bg-white/10 text-white/60 hover:bg-white/20"
+                        }`}
+                      >
+                        {previewing ? <EyeOff size={12} /> : <Eye size={12} />}
+                        {previewing ? "Close" : "Preview"}
+                      </button>
+                    )}
                     <span className="text-xs text-white/40">{l.duration}</span>
                     <button onClick={() => deleteLesson(l._id)} className="text-red-400 hover:text-red-300">
                       <Trash2 size={14} />
                     </button>
+                    </div>
+                    {previewing && (
+                      <div className="mt-3 pl-10">
+                        <LessonPreview courseId={id} lessonId={l._id} title={l.title} />
+                      </div>
+                    )}
                   </li>
                 );
               })}
